@@ -1,53 +1,29 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:resepku/models/favorite.dart';
+import 'package:resepku/pages/detail_page.dart';
 import 'package:resepku/providers/favorite_provider.dart';
 import 'package:resepku/widgets/recipe_image.dart';
 
 class FavoritePage extends StatelessWidget {
   const FavoritePage({super.key});
 
-  // Latihan 2 Modul 6: minta konfirmasi sebelum menghapus semua favorit
-  Future<void> _confirmClear(BuildContext context) async {
-    final confirmed = await showDialog<bool>(
+  Future<void> _editNote(BuildContext context, Favorite item) async {
+    final note = await showDialog<String>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Hapus semua favorit?'),
-        content: const Text('Semua resep akan dihapus dari daftar favorit.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Batal'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Hapus'),
-          ),
-        ],
-      ),
+      builder: (context) => _NoteDialog(initial: item.note),
     );
-
-    if (confirmed == true && context.mounted) {
-      context.read<FavoriteProvider>().clear();
-    }
+    // null = Batal ditekan; halaman juga dapat sudah ditutup selama menunggu
+    if (note == null || !context.mounted) return;
+    await context
+        .read<FavoriteProvider>()
+        .updateNote(item.recipe.id, note.trim());
   }
 
   @override
   Widget build(BuildContext context) {
-    // watch: tombol "Hapus semua" ikut aktif/nonaktif saat jumlah favorit berubah
-    final count = context.watch<FavoriteProvider>().count;
-
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Favorit Saya'),
-        actions: [
-          TextButton.icon(
-            // onPressed null = tombol nonaktif ketika daftar kosong
-            onPressed: count == 0 ? null : () => _confirmClear(context),
-            icon: const Icon(Icons.delete_sweep_outlined),
-            label: const Text('Hapus semua'),
-          ),
-        ],
-      ),
+      appBar: AppBar(title: const Text('Favorit Saya')),
       body: Consumer<FavoriteProvider>(
         builder: (context, favorite, child) {
           if (favorite.count == 0) {
@@ -59,36 +35,26 @@ class FavoritePage extends StatelessWidget {
             );
           }
           final items = favorite.items;
-
-          // Latihan 2 Modul 7: ListView.separated dengan Divider di antara item
           return ListView.separated(
             itemCount: items.length,
             separatorBuilder: (context, index) => const Divider(height: 1),
             itemBuilder: (context, index) {
-              final recipe = items[index];
-
-              // Geser ke kiri untuk menghapus dari favorit
+              final item = items[index];
+              final recipe = item.recipe;
               return Dismissible(
-                key: ValueKey(recipe.id), // unik dan stabil, bukan index
+                key: ValueKey(recipe.id),
                 direction: DismissDirection.endToStart,
                 background: Container(
-                  color: Theme.of(context).colorScheme.error,
+                  color: Colors.red,
                   alignment: Alignment.centerRight,
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  child: Icon(
-                    Icons.delete_outline,
-                    color: Theme.of(context).colorScheme.onError,
-                  ),
+                  padding: const EdgeInsets.only(right: 24),
+                  child: const Icon(Icons.delete, color: Colors.white),
                 ),
-                onDismissed: (direction) {
+                onDismissed: (_) {
                   favorite.toggle(recipe);
-                  ScaffoldMessenger.of(context)
-                    ..hideCurrentSnackBar()
-                    ..showSnackBar(
-                      SnackBar(
-                        content: Text('${recipe.name} dihapus dari favorit'),
-                      ),
-                    );
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('${recipe.name} dihapus dari favorit')),
+                  );
                 },
                 child: ListTile(
                   leading: ClipRRect(
@@ -100,13 +66,82 @@ class FavoritePage extends StatelessWidget {
                     ),
                   ),
                   title: Text(recipe.name),
-                  subtitle: Text(recipe.cuisine),
+                  subtitle: Text(
+                    item.note.isEmpty ? 'Belum ada catatan' : item.note,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => DetailPage(recipe: recipe),
+                    ),
+                  ),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        tooltip: 'Catatan',
+                        icon: const Icon(Icons.edit_note),
+                        onPressed: () => _editNote(context, item),
+                      ),
+                      IconButton(
+                        tooltip: 'Hapus dari favorit',
+                        icon: const Icon(Icons.delete_outline),
+                        onPressed: () => favorite.toggle(recipe),
+                      ),
+                    ],
+                  ),
                 ),
               );
             },
           );
         },
       ),
+    );
+  }
+}
+
+/// Dialog catatan. StatefulWidget agar dapat membuat dan men-dispose
+/// TextEditingController miliknya sendiri.
+class _NoteDialog extends StatefulWidget {
+  const _NoteDialog({required this.initial});
+
+  final String initial;
+
+  @override
+  State<_NoteDialog> createState() => _NoteDialogState();
+}
+
+class _NoteDialogState extends State<_NoteDialog> {
+  late final _controller = TextEditingController(text: widget.initial);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Catatan pribadi'),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        maxLines: 3,
+        decoration: const InputDecoration(hintText: 'Contoh: kurangi garam'),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Batal'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, _controller.text),
+          child: const Text('Simpan'),
+        ),
+      ],
     );
   }
 }
