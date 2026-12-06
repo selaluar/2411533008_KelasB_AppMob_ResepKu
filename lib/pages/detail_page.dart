@@ -15,13 +15,38 @@ class DetailPage extends StatefulWidget {
   State<DetailPage> createState() => _DetailPageState();
 }
 
-class _DetailPageState extends State<DetailPage> {
+class _DetailPageState extends State<DetailPage>
+    with SingleTickerProviderStateMixin {
   late int _servings; // state lokal: hanya halaman ini yang butuh
+
+  // Latihan 2: animasi hati yang "meletup" saat foto diketuk dua kali
+  late final AnimationController _heartController = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 700),
+  );
+  late final Animation<double> _heartScale = Tween<double>(begin: 0, end: 1.2)
+      .animate(CurvedAnimation(parent: _heartController, curve: Curves.elasticOut));
 
   @override
   void initState() {
     super.initState();
     _servings = widget.recipe.servings; // nilai awal dari data resep
+  }
+
+  @override
+  void dispose() {
+    _heartController.dispose();
+    super.dispose();
+  }
+
+  // Latihan 2: ketuk dua kali hanya menambah favorit, tidak menghapus
+  Future<void> _onDoubleTap() async {
+    final favorites = context.read<FavoriteProvider>();
+    if (!favorites.isFavorite(widget.recipe)) {
+      favorites.toggle(widget.recipe);
+    }
+    await _heartController.forward(from: 0);
+    if (mounted) await _heartController.reverse();
   }
 
   void _addServing() {
@@ -154,14 +179,27 @@ class _DetailPageState extends State<DetailPage> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          RecipeHero(
-            recipeId: recipe.id, // tag sama dengan di daftar dan grid
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(16),
-              child: AspectRatio(
-                aspectRatio: 16 / 9,
-                child: RecipeImage(url: recipe.image),
-              ),
+          // Latihan 2: ketuk dua kali foto untuk menjadikannya favorit
+          GestureDetector(
+            onDoubleTap: _onDoubleTap,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                RecipeHero(
+                  recipeId: recipe.id, // tag sama dengan di daftar dan grid
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(16),
+                    child: AspectRatio(
+                      aspectRatio: 16 / 9,
+                      child: RecipeImage(url: recipe.image),
+                    ),
+                  ),
+                ),
+                ScaleTransition(
+                  scale: _heartScale,
+                  child: const Icon(Icons.favorite, size: 96, color: Colors.white),
+                ),
+              ],
             ),
           ),
           const SizedBox(height: 16),
