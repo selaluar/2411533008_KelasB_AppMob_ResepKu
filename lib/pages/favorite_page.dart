@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:resepku/models/favorite.dart';
 import 'package:resepku/pages/detail_page.dart';
 import 'package:resepku/providers/favorite_provider.dart';
+import 'package:resepku/providers/settings_provider.dart';
 import 'package:resepku/widgets/recipe_image.dart';
 
 class FavoritePage extends StatelessWidget {
@@ -22,8 +23,32 @@ class FavoritePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Latihan 1: urutan favorit dibaca dari SettingsProvider (tersimpan di HP)
+    final settings = context.watch<SettingsProvider>();
+    final sort = settings.favoriteSort;
+
     return Scaffold(
-      appBar: AppBar(title: const Text('Favorit Saya')),
+      appBar: AppBar(
+        title: const Text('Favorit Saya'),
+        actions: [
+          PopupMenuButton<FavoriteSort>(
+            tooltip: 'Urutkan',
+            icon: const Icon(Icons.sort),
+            initialValue: sort,
+            onSelected: settings.setFavoriteSort,
+            itemBuilder: (context) => const [
+              PopupMenuItem(
+                value: FavoriteSort.newest,
+                child: Text('Terbaru disimpan'),
+              ),
+              PopupMenuItem(
+                value: FavoriteSort.name,
+                child: Text('Nama A–Z'),
+              ),
+            ],
+          ),
+        ],
+      ),
       body: Consumer<FavoriteProvider>(
         builder: (context, favorite, child) {
           if (favorite.count == 0) {
@@ -34,7 +59,13 @@ class FavoritePage extends StatelessWidget {
               ),
             );
           }
-          final items = favorite.items;
+          // Latihan 1: urutkan salinan list, bukan list milik provider
+          final items = [...favorite.items];
+          if (sort == FavoriteSort.name) {
+            items.sort((a, b) => a.recipe.name
+                .toLowerCase()
+                .compareTo(b.recipe.name.toLowerCase()));
+          }
           return ListView.separated(
             itemCount: items.length,
             separatorBuilder: (context, index) => const Divider(height: 1),

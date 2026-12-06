@@ -46,4 +46,11 @@ class FavoriteProvider extends ChangeNotifier {
     notifyListeners();
     await _store.updateNote(id, note);
   }
+
+  // Latihan 2: hapus semua favorit di memori, lalu di penyimpanan
+  Future<void> clear() async {
+    _items.clear();
+    notifyListeners();
+    await _store.deleteAll();
+  }
 }

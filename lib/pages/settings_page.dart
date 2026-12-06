@@ -1,13 +1,44 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:resepku/providers/favorite_provider.dart';
 import 'package:resepku/providers/settings_provider.dart';
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});
 
+  // Latihan 2: konfirmasi, hapus semua favorit, lalu SnackBar
+  Future<void> _confirmDeleteAll(BuildContext context) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Hapus semua favorit?'),
+        content: const Text('Semua resep favorit dan catatannya akan dihapus.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+
+    await context.read<FavoriteProvider>().clear();
+    if (!context.mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Semua favorit dihapus')),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final settings = context.watch<SettingsProvider>();
+    final favoriteCount = context.watch<FavoriteProvider>().count; // Latihan 2
 
     return Scaffold(
       appBar: AppBar(title: const Text('Pengaturan')),
@@ -31,6 +62,14 @@ class SettingsPage extends StatelessWidget {
             leading: Icon(Icons.info_outline),
             title: Text('Pengaturan tersimpan di HP'),
             subtitle: Text('Pilihan tetap ada walaupun aplikasi ditutup.'),
+          ),
+          // Latihan 2
+          ListTile(
+            leading: const Icon(Icons.delete_sweep_outlined),
+            title: const Text('Hapus semua favorit'),
+            subtitle: Text('$favoriteCount resep favorit tersimpan'),
+            enabled: favoriteCount > 0,
+            onTap: () => _confirmDeleteAll(context),
           ),
         ],
       ),
