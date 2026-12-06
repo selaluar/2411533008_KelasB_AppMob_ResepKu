@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:resepku/models/recipe.dart';
 import 'package:resepku/providers/favorite_provider.dart';
+import 'package:resepku/services/recipe_service.dart';
 import 'package:resepku/widgets/recipe_image.dart';
 
 class DetailPage extends StatefulWidget {
@@ -32,6 +33,83 @@ class _DetailPageState extends State<DetailPage> {
     }
   }
 
+  // Latihan 2: ubah nama dengan PUT /recipes/{id}
+  Future<void> _editName() async {
+    final newName = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => _RenameDialog(initialName: widget.recipe.name),
+    );
+    if (newName == null || newName.isEmpty || !mounted) return;
+
+    final service = context.read<RecipeService>();
+    try {
+      final updated = await service.updateRecipe(widget.recipe.id, name: newName);
+      // Setelah await, halaman bisa saja sudah ditutup
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Server mengubah nama menjadi "${updated.name}". '
+            'dummyjson hanya menyimulasikan perubahan.',
+          ),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Gagal mengubah nama: $e')),
+      );
+    }
+  }
+
+  // Latihan 2: hapus dengan DELETE /recipes/{id}
+  Future<void> _confirmDelete() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Hapus resep?'),
+        content: Text('"${widget.recipe.name}" akan dihapus dari server.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    final service = context.read<RecipeService>();
+    try {
+      final isDeleted = await service.deleteRecipe(widget.recipe.id);
+      if (!mounted) return;
+      if (isDeleted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              '"${widget.recipe.name}" dihapus. '
+              'dummyjson hanya menyimulasikan penghapusan.',
+            ),
+          ),
+        );
+        Navigator.pop(context); // tutup halaman detail
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Server tidak menghapus resep.')),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Gagal menghapus: $e')),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final recipe = widget.recipe;
@@ -46,6 +124,29 @@ class _DetailPageState extends State<DetailPage> {
           IconButton(
             icon: Icon(isFavorite ? Icons.favorite : Icons.favorite_border),
             onPressed: () => context.read<FavoriteProvider>().toggle(recipe),
+          ),
+          // Latihan 2: menu ubah nama dan hapus
+          PopupMenuButton<String>(
+            onSelected: (value) {
+              if (value == 'edit') _editName();
+              if (value == 'delete') _confirmDelete();
+            },
+            itemBuilder: (context) => const [
+              PopupMenuItem(
+                value: 'edit',
+                child: ListTile(
+                  leading: Icon(Icons.edit_outlined),
+                  title: Text('Ubah nama'),
+                ),
+              ),
+              PopupMenuItem(
+                value: 'delete',
+                child: ListTile(
+                  leading: Icon(Icons.delete_outline),
+                  title: Text('Hapus'),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -98,8 +199,62 @@ class _DetailPageState extends State<DetailPage> {
               leading: const Icon(Icons.check_circle_outline),
               title: Text(item),
             ),
+          if (recipe.instructions.isNotEmpty) ...[
+            const SizedBox(height: 24),
+            Text('Langkah', style: textTheme.titleLarge),
+            for (final (index, step) in recipe.instructions.indexed)
+              ListTile(
+                dense: true,
+                leading: CircleAvatar(radius: 12, child: Text('${index + 1}')),
+                title: Text(step),
+              ),
+          ],
         ],
       ),
+    );
+  }
+}
+
+/// Latihan 2: dialog berisi TextField untuk nama baru.
+/// Dibuat StatefulWidget agar TextEditingController di-dispose
+/// setelah dialog benar-benar tertutup.
+class _RenameDialog extends StatefulWidget {
+  const _RenameDialog({required this.initialName});
+
+  final String initialName;
+
+  @override
+  State<_RenameDialog> createState() => _RenameDialogState();
+}
+
+class _RenameDialogState extends State<_RenameDialog> {
+  late final _controller = TextEditingController(text: widget.initialName);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Ubah nama resep'),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        decoration: const InputDecoration(labelText: 'Nama baru'),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Batal'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, _controller.text.trim()),
+          child: const Text('Simpan'),
+        ),
+      ],
     );
   }
 }
