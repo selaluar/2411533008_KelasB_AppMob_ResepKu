@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:resepku/models/recipe.dart';
 import 'package:resepku/providers/favorite_provider.dart';
 import 'package:resepku/services/recipe_service.dart';
+import 'package:resepku/widgets/recipe_hero.dart';
 import 'package:resepku/widgets/recipe_image.dart';
 
 class DetailPage extends StatefulWidget {
@@ -153,11 +154,14 @@ class _DetailPageState extends State<DetailPage> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(16),
-            child: AspectRatio(
-              aspectRatio: 16 / 9,
-              child: RecipeImage(url: recipe.image),
+          RecipeHero(
+            recipeId: recipe.id, // tag sama dengan di daftar dan grid
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: AspectRatio(
+                aspectRatio: 16 / 9,
+                child: RecipeImage(url: recipe.image),
+              ),
             ),
           ),
           const SizedBox(height: 16),
